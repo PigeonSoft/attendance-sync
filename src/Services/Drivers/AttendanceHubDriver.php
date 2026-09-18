@@ -27,14 +27,23 @@ class AttendanceHubDriver implements AttendanceDriver
     {
         $url = $this->baseUrl.$this->endpoint;
 
-        $request = Http::withHeaders([
-            'X-API-Key' => $this->key,
-        ])->acceptJson();
+        $query = empty($date) ? [] : ['start_date' => $date];
 
-        $response = empty($date)
-            ? $request->get($url)
-            : $request->get($url, ['start_date' => $date]);
+        $data = [];
+        $page = 1;
+        $lastPage = 1;
 
-        return $response->json() ?? [];
+        do {
+            $body = Http::withHeaders([
+                'X-API-Key' => $this->key,
+            ])->acceptJson()->get($url, [...$query, 'page' => $page])->json() ?? [];
+
+            $data = [...$data, ...($body['data'] ?? [])];
+
+            $lastPage = $body['pagination']['last_page'] ?? 1;
+            $page++;
+        } while ($page <= $lastPage);
+
+        return ['data' => $data];
     }
 }

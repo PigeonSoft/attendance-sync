@@ -101,3 +101,25 @@ it('exposes the pull result via the facade', function () {
 
     expect(AttendanceHub::getAttendance())->toBe(['data' => []]);
 });
+
+it('walks every page of a paginated AttendanceHub response', function () {
+    config()->set('attendance-sync.drivers.attendance_hub.url', 'https://hub.test');
+    config()->set('attendance-sync.drivers.attendance_hub.key', 'secret');
+
+    Http::fake([
+        'hub.test/*page=1*' => Http::response([
+            'data' => [['uid' => 1, 'employee_id' => 1001, 'timestamp' => '2026-05-31 09:00:00', 'type' => 'Check In']],
+            'pagination' => ['current_page' => 1, 'last_page' => 2],
+        ]),
+        'hub.test/*page=2*' => Http::response([
+            'data' => [['uid' => 2, 'employee_id' => 1001, 'timestamp' => '2026-05-30 09:00:00', 'type' => 'Check In']],
+            'pagination' => ['current_page' => 2, 'last_page' => 2],
+        ]),
+    ]);
+
+    $result = AttendanceHub::getAttendance('2026-05-30');
+
+    expect(collect($result['data'])->pluck('uid')->all())->toBe([1, 2]);
+
+    Http::assertSentCount(2);
+});
